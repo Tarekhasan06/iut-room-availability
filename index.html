@@ -801,7 +801,10 @@ Fri|6|6|606|IPE 6221|PG
 const E=RAW.trim().split("\n").map(l=>{const[d,f,t,r,c,s]=l.split("|");return{d,f:+f,t:+t,r,c,s};});
 const IPE7_ROOMS=new Set(E.filter(e=>e.s==="IPE7").map(e=>e.r));
 const st={date:"",view:"day",room:"101",ipe:false,sel:null,confirmId:null};
-let db=null, dbState="pending", bookings=[], bookSub=null, subWeek=null, gotSnap=false, slowTimer=null, bookMsg="";
+const API="/api/bookings", POLL_MS=15000, TOKENS_KEY="iutBookingTokens";
+let dbState="pending", bookings=[], subWeek=null, pollTimer=null, loadSeq=0, bookMsg="";
+const myTokens=(()=>{try{return JSON.parse(localStorage.getItem(TOKENS_KEY)||"{}");}catch(e){return {};}})();
+const saveTokens=()=>{try{localStorage.setItem(TOKENS_KEY,JSON.stringify(myTokens));}catch(e){}};
 
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0");
@@ -829,30 +832,48 @@ function cellInner({tt,bk}){
   bk.forEach(b=>lines.push(`${esc(b.purpose)}: ${esc(b.title)}<small>${esc(b.by)}</small>`));
   return lines.length?lines.join("<br>"):"Free";
 }
-function friendly(e){
-  const c=e&&e.code;
-  if(c==="quota_exceeded") return "The bookings store is full. Ask the page owner to remove old bookings.";
-  if(c==="resource_exhausted") return "Too many requests. Wait a moment and try again.";
-  if(c==="invalid_argument") return "That booking could not be saved. Check the fields and try again.";
-  if(c==="not_granted"||c==="revoked"||c==="unavailable"||c==="capability_disabled"||c==="capability_removed") return "Bookings are unavailable right now.";
-  return "Could not save the booking. Try again.";
+async function api(method,body,query=""){
+  let res;
+  try{
+    res=await fetch(API+query,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  }catch(e){throw {code:"network",message:"Can't reach bookings. Check your connection and try again."};}
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw {status:res.status,code:data.code||"error",message:data.message||"Something went wrong. Try again."};
+  return data;
+}
+
+// Mon–Sun of the week, so weekend bookings show too
+const fetchDates=ws=>[0,1,2,3,4,5,6].map(i=>addDays(ws,i));
+
+async function loadWeek(){
+  if(!subWeek) return;
+  const seq=++loadSeq, ws=subWeek;
+  try{
+    const data=await api("GET",null,"?dates="+fetchDates(ws).join(","));
+    if(seq!==loadSeq) return; // a newer load started
+    bookings=data.bookings||[];
+    dbState="ready"; bookMsg="";
+    render();
+  }catch(e){
+    if(seq!==loadSeq) return;
+    if(e.code==="not_configured"){dbState="none";}
+    else {if(dbState==="pending") dbState="ready"; bookMsg=e.message+" The timetable still works.";}
+    renderStatus();
+  }
 }
 
 function subscribeWeek(ws){
-  if(!db||subWeek===ws) return;
+  if(subWeek===ws) return;
   subWeek=ws;
-  if(bookSub){bookSub();bookSub=null;}
-  bookSub=db.collection("bookings").where("date","in",weekDates(ws)).onSnapshot(snap=>{
-    if(!snap.metadata.fromCache){gotSnap=true;clearTimeout(slowTimer);}
-    bookings=snap.docs.filter(d=>d.exists).map(d=>({...d.data(),_id:d.id}));
-    bookMsg=snap.metadata.fromCache?"Loading bookings…":"";
-    render();
-  },err=>{bookMsg=friendly(err);renderStatus();});
+  loadWeek();
+  clearInterval(pollTimer);
+  pollTimer=setInterval(()=>{if(!document.hidden) loadWeek();},POLL_MS);
 }
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) loadWeek();});
 
 async function bookRoom(){
   const set=(t,ok)=>{const m=$("bMsg");m.textContent=t;m.className="note"+(ok?" ok":"");};
-  if(!db){set("Booking is not available in this view.");return;}
+  if(dbState!=="ready"){set("Booking is not available right now.");return;}
   const date=$("bDate").value, p=+$("bPeriod").value, r=$("bRoom").value;
   const purpose=$("bPurpose").value, title=$("bTitle").value.trim(), by=$("bBy").value.trim();
   if(!date) return set("Pick a date.");
@@ -863,22 +884,33 @@ async function bookRoom(){
   const clash=bkAt(date,r,p)[0];
   if(clash) return set(`Already booked: ${clash.purpose} "${clash.title}" by ${clash.by}.`);
   set("Saving…");
+  $("bSubmit").disabled=true;
   try{
-    const ref=db.collection("bookings").doc(bookingId(date,p,r));
-    if((await ref.get()).exists) return set("Someone just booked this room for that period. Pick another.");
-    await ref.set({date,slot:p,room:r,purpose,title,by,at:Date.now()});
+    const {booking,token}=await api("POST",{date,slot:p,room:r,purpose,title,by});
+    myTokens[booking._id]=token; saveTokens();
+    bookings=bookings.filter(b=>b._id!==booking._id).concat(booking);
     st.sel={date,r,p};
     $("bTitle").value="";
     set("Booked. It now shows on the grid.",true);
     render();
-  }catch(e){set(friendly(e));}
+    loadWeek();
+  }catch(e){
+    if(e.code==="taken"){set("Someone just booked this room for that period. Pick another.");loadWeek();}
+    else set(e.message);
+  }finally{renderStatus();}
 }
 
 async function removeBooking(id){
+  const b=bookings.find(x=>x._id===id), token=myTokens[id];
+  if(!b||!token) return;
   try{
-    await db.collection("bookings").doc(id).delete();
-    st.confirmId=null;
-  }catch(e){bookMsg=friendly(e);renderStatus();}
+    await api("DELETE",{date:b.date,slot:b.slot,room:b.room,token});
+    delete myTokens[id]; saveTokens();
+    bookings=bookings.filter(x=>x._id!==id);
+    st.confirmId=null; bookMsg="";
+    render();
+    loadWeek();
+  }catch(e){st.confirmId=null;bookMsg=e.message;render();}
 }
 
 function renderControls(){
@@ -928,7 +960,8 @@ function renderDetail(){
   s.tt.forEach(b=>{html+=`<div>${esc(b.c)} · ${esc(SEC[b.s])} <span class="note">(timetable)</span></div>`;});
   s.bk.forEach(b=>{
     const label=st.confirmId===b._id?"Confirm remove":"Remove";
-    html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${esc(b.title)}</b> · ${esc(b.by)}</span><button data-remove="${esc(b._id)}">${label}</button></div>`;
+    const btn=myTokens[b._id]?`<button data-remove="${esc(b._id)}">${label}</button>`:"";
+    html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${esc(b.title)}</b> · ${esc(b.by)}</span>${btn}</div>`;
   });
   box.innerHTML=html;
 }
@@ -936,9 +969,9 @@ function renderDetail(){
 function renderStatus(){
   const s=$("bookStatus"), btn=$("bSubmit");
   if(dbState==="pending"){s.textContent="Connecting to bookings…";btn.disabled=true;return;}
-  if(dbState==="none"){s.textContent="Booking is not available in this view. You can still browse the timetable.";btn.disabled=true;return;}
+  if(dbState==="none"){s.textContent="Booking is not set up yet. You can still browse the timetable.";btn.disabled=true;return;}
   btn.disabled=false;
-  s.textContent=bookMsg||"Anyone with Contributor access can book. Bookings appear on the grid straight away.";
+  s.textContent=bookMsg||"Anyone with the link can book. Only the device that made a booking can remove it. The grid refreshes every 15 seconds.";
 }
 
 function render(){renderControls();renderChips();renderGrid();renderDetail();renderStatus();}
@@ -974,15 +1007,7 @@ $("bPeriod").innerHTML=PERIOD_ORDER.map(p=>`<option value="${p}">${p===LUNCH?"Lu
 st.date=ymd(new Date());
 $("bDate").value=st.date;
 render();
-(async()=>{
-  slowTimer=setTimeout(()=>{if(!gotSnap){bookMsg="Can't reach bookings yet. The timetable still works.";renderStatus();}},10000);
-  let ns=null;
-  try{ns=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){ns=null;}
-  db=ns; dbState=ns?"ready":"none";
-  if(!ns) clearTimeout(slowTimer);
-  renderStatus();
-  if(db) subscribeWeek(weekStartOf(st.date));
-})();
+subscribeWeek(weekStartOf(st.date));
 </script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+{
+  "name": "iut-room-availability",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mongodb": "^6.22.0"
+  }
+}
