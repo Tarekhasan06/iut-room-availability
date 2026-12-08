@@ -458,6 +458,27 @@ td:last-child{border-right:none}
 }
 .bk button:hover{background:var(--busy);color:#fff}
 
+/* Admin sign-in */
+.auth{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 14px;
+  padding:12px 14px;
+  margin-bottom:14px;
+  border-radius:var(--radius-sm);
+  background:var(--green-soft);
+  border:1px solid var(--green-mid);
+  font-size:13px;
+}
+.auth:empty{display:none}
+.auth .who{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.auth .who small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.auth .err{flex-basis:100%;color:var(--busy);font-weight:600}
+.auth button{font-size:13px;padding:6px 12px}
+#gBtn{min-height:40px}
+
 /* Legend */
 .legend{
   display:flex;
@@ -542,7 +563,8 @@ ul{margin:6px 0 0;padding-left:18px}
   <div class="card" id="bookCard">
     <div class="h2">Book a room</div>
     <div class="note" id="bookStatus" style="margin-bottom:12px"></div>
-    <form id="bookForm" class="form">
+    <div id="authBox" class="auth"></div>
+    <form id="bookForm" class="form" hidden>
       <label>Date<input type="date" id="bDate" required></label>
       <label>Period<select id="bPeriod"></select></label>
       <label>Room<select id="bRoom"></select></label>
@@ -805,11 +827,11 @@ Fri|6|6|606|IPE 6221|PG
 const E=RAW.trim().split("\n").map(l=>{const[d,f,t,r,c,s]=l.split("|");return{d,f:+f,t:+t,r,c,s};});
 const IPE7_ROOMS=new Set(E.filter(e=>e.s==="IPE7").map(e=>e.r));
 const st={date:"",view:"day",room:"101",ipe:false,sel:null,confirmId:null};
-const API="/api/bookings", POLL_MS=15000, TOKENS_KEY="iutBookingTokens", PREFS_KEY="iutBookingPrefs", OTHER="__other";
+const API="/api/bookings", SESSION_API="/api/session", POLL_MS=15000, PREFS_KEY="iutBookingPrefs", OTHER="__other";
 let ownWarned=null;
 let dbState="pending", bookings=[], subWeek=null, pollTimer=null, loadSeq=0, bookMsg="";
-const myTokens=(()=>{try{return JSON.parse(localStorage.getItem(TOKENS_KEY)||"{}");}catch(e){return {};}})();
-const saveTokens=()=>{try{localStorage.setItem(TOKENS_KEY,JSON.stringify(myTokens));}catch(e){}};
+// Admin sign-in state: "checking" | "off" (not set up) | "out" | "in"
+const auth={state:"checking",email:null,clientId:null,error:"",gsiReady:false};
 
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0");
@@ -837,10 +859,10 @@ function cellInner({tt,bk}){
   bk.forEach(b=>lines.push(`${esc(b.purpose)}${b.course?" · "+esc(b.course):""}<small>${esc([SEC[b.sem],b.title,b.by].filter(Boolean).join(" · "))}</small>`));
   return lines.length?lines.join("<br>"):"Free";
 }
-async function api(method,body,query=""){
+async function api(method,body,query="",url=API){
   let res;
   try{
-    res=await fetch(API+query,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,cache:"no-store"});
+    res=await fetch(url+query,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,cache:"no-store"});
   }catch(e){throw {code:"network",message:"Can't reach bookings. Check your connection and try again."};}
   const data=await res.json().catch(()=>({}));
   if(!res.ok) throw {status:res.status,code:data.code||"error",message:data.message||"Something went wrong. Try again."};
@@ -878,6 +900,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden) loadWeek(
 
 async function bookRoom(){
   const set=(t,ok)=>{const m=$("bMsg");m.textContent=t;m.className="note"+(ok?" ok":"");};
+  if(auth.state!=="in"){set("Sign in as an admin to book.");return;}
   if(dbState!=="ready"){set("Booking is not available right now.");return;}
   const date=$("bDate").value, p=+$("bPeriod").value, r=$("bRoom").value;
   const purpose=$("bPurpose").value, title=$("bTitle").value.trim(), by=$("bBy").value.trim();
@@ -900,10 +923,9 @@ async function bookRoom(){
   set("Saving…");
   $("bSubmit").disabled=true;
   try{
-    const {booking,token}=await api("POST",{date,slot:p,room:r,purpose,sem,course,title,by});
+    const {booking}=await api("POST",{date,slot:p,room:r,purpose,sem,course,title,by});
     ownWarned=null;
     try{localStorage.setItem(PREFS_KEY,JSON.stringify({sem,by}));}catch(e){}
-    myTokens[booking._id]=token; saveTokens();
     bookings=bookings.filter(b=>b._id!==booking._id).concat(booking);
     st.sel={date,r,p};
     $("bTitle").value="";
@@ -912,21 +934,82 @@ async function bookRoom(){
     loadWeek();
   }catch(e){
     if(e.code==="taken"){set("Someone just booked this room for that period. Pick another.");loadWeek();}
+    else if(e.code==="signin"){signedOut("Your admin session ended. Sign in again.");set("");}
     else set(e.message);
   }finally{renderStatus();}
 }
 
 async function removeBooking(id){
-  const b=bookings.find(x=>x._id===id), token=myTokens[id];
-  if(!b||!token) return;
+  const b=bookings.find(x=>x._id===id);
+  if(!b||auth.state!=="in") return;
   try{
-    await api("DELETE",{date:b.date,slot:b.slot,room:b.room,token});
-    delete myTokens[id]; saveTokens();
+    await api("DELETE",{date:b.date,slot:b.slot,room:b.room});
     bookings=bookings.filter(x=>x._id!==id);
     st.confirmId=null; bookMsg="";
     render();
     loadWeek();
-  }catch(e){st.confirmId=null;bookMsg=e.message;render();}
+  }catch(e){
+    st.confirmId=null;
+    if(e.code==="signin") signedOut("Your admin session ended. Sign in again.");
+    else bookMsg=e.message;
+    render();
+  }
+}
+
+/* ---------- Admin sign-in (Google) ---------- */
+function signedOut(msg){auth.state=auth.clientId?"out":"off";auth.email=null;auth.error=msg||"";render();}
+
+async function loadSession(){
+  try{
+    const s=await api("GET",null,"",SESSION_API);
+    auth.clientId=s.clientId; auth.email=s.email;
+    auth.state=s.email?"in":(s.clientId?"out":"off");
+  }catch(e){auth.state="off";}
+  render();
+}
+
+async function onGoogleCredential(resp){
+  auth.error=""; auth.state="checking"; render();
+  try{
+    const s=await api("POST",{credential:resp.credential},"",SESSION_API);
+    auth.email=s.email; auth.state="in";
+    if(s.name&&!$("bBy").value) $("bBy").value=s.name;
+    render();
+  }catch(e){signedOut(e.message);}
+}
+
+async function signOut(){
+  try{await api("DELETE",null,"",SESSION_API);}catch(e){}
+  if(window.google&&google.accounts) google.accounts.id.disableAutoSelect();
+  signedOut("");
+}
+
+function loadGsi(){
+  if(auth.gsiReady||document.getElementById("gsiScript")) return;
+  const s=document.createElement("script");
+  s.id="gsiScript"; s.src="https://accounts.google.com/gsi/client"; s.async=true;
+  s.onload=()=>{
+    google.accounts.id.initialize({client_id:auth.clientId,callback:onGoogleCredential,hd:"iut-dhaka.edu",ux_mode:"popup"});
+    auth.gsiReady=true; renderAuth();
+  };
+  s.onerror=()=>{auth.error="Couldn't load Google sign-in. Check your connection and reload.";renderAuth();};
+  document.head.appendChild(s);
+}
+
+function renderAuth(){
+  const box=$("authBox");
+  $("bookForm").hidden=auth.state!=="in";
+  if(auth.state==="checking"){box.innerHTML='<span class="note">Checking admin sign-in…</span>';return;}
+  if(auth.state==="off"){box.innerHTML='<span class="note">Booking is for admins only, and admin sign-in is not set up yet.</span>';return;}
+  const err=auth.error?`<div class="err" role="alert">${esc(auth.error)}</div>`:"";
+  if(auth.state==="in"){
+    box.innerHTML=`<div class="who"><small>Signed in as admin</small>${esc(auth.email)}</div><button type="button" id="signOutBtn">Sign out</button>${err}`;
+    $("signOutBtn").onclick=signOut;
+    return;
+  }
+  box.innerHTML=`<div class="who">Admin sign-in<small>Only authorized IUT admins can book or remove rooms.</small></div><div id="gBtn"></div>${err}`;
+  if(!auth.gsiReady){loadGsi();return;}
+  google.accounts.id.renderButton($("gBtn"),{theme:"outline",size:"large",text:"signin_with",shape:"pill"});
 }
 
 function renderControls(){
@@ -976,7 +1059,7 @@ function renderDetail(){
   s.tt.forEach(b=>{html+=`<div>${esc(b.c)} · ${esc(SEC[b.s])} <span class="note">(timetable)</span></div>`;});
   s.bk.forEach(b=>{
     const label=st.confirmId===b._id?"Confirm remove":"Remove";
-    const btn=myTokens[b._id]?`<button data-remove="${esc(b._id)}">${label}</button>`:"";
+    const btn=auth.state==="in"?`<button data-remove="${esc(b._id)}">${label}</button>`:"";
     const what=[b.course,b.title].filter(Boolean).map(esc).join(" — ");
     const who=[SEC[b.sem],b.by].filter(Boolean).map(esc).join(" · ");
     html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${what}</b> · ${who}</span>${btn}</div>`;
@@ -988,11 +1071,18 @@ function renderStatus(){
   const s=$("bookStatus"), btn=$("bSubmit");
   if(dbState==="pending"){s.textContent="Connecting to bookings…";btn.disabled=true;return;}
   if(dbState==="none"){s.textContent="Booking is not set up yet. You can still browse the timetable.";btn.disabled=true;return;}
-  btn.disabled=false;
-  s.textContent=bookMsg||"Anyone with the link can book. Only the device that made a booking can remove it. The grid refreshes every 15 seconds.";
+  btn.disabled=auth.state!=="in";
+  s.textContent=bookMsg||"Everyone can see bookings; only signed-in admins can book or remove them. The grid refreshes every 15 seconds.";
 }
 
-function render(){renderControls();renderChips();renderGrid();renderDetail();renderStatus();}
+let authKey="";
+function renderAuthIfChanged(){
+  const k=[auth.state,auth.email,auth.error,auth.gsiReady].join("|");
+  if(k===authKey) return;
+  authKey=k; renderAuth();
+}
+
+function render(){renderControls();renderChips();renderGrid();renderDetail();renderStatus();renderAuthIfChanged();}
 
 function setDate(s){
   st.date=s; st.sel=null; $("bDate").value=s;
@@ -1045,6 +1135,7 @@ st.date=ymd(new Date());
 $("bDate").value=st.date;
 render();
 subscribeWeek(weekStartOf(st.date));
+loadSession();
 </script>
 </body>
 </html>

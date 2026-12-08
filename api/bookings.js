@@ -3,8 +3,8 @@
 // Each booking's _id is "<date>_<slot>_<room>", so the unique _id index makes
 // "one booking per room per period" atomic: two people can never book the same slot.
 
-import { randomBytes } from "node:crypto";
 import { MongoClient } from "mongodb";
+import { sameOrigin, sessionEmail } from "./_lib/auth.js";
 
 const ROOMS = new Set(["101","102","409","411","604","606","ANX","CSE L4","DL","MS","AML","FTL","EEE Lab","ICT L1","ICT L2","CzL","AL"]);
 const PURPOSES = new Set(["Quiz", "Extra class"]);
@@ -35,7 +35,8 @@ function bookingsCollection() {
 const fail = (res, status, code, message) => res.status(status).json({ code, message });
 const validDate = (d) => typeof d === "string" && DATE_RE.test(d) && !Number.isNaN(Date.parse(d));
 const idOf = (date, slot, room) => `${date}_${slot}_${room.replace(/\s+/g, "-")}`;
-const PUBLIC = { projection: { token: 0, expireAt: 0 } };
+// Hidden from the public list: legacy device tokens, expiry, and the admin's email
+const PUBLIC = { projection: { token: 0, expireAt: 0, admin: 0 } };
 
 function readBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
@@ -53,7 +54,7 @@ async function list(req, res) {
   return res.status(200).json({ bookings });
 }
 
-async function create(req, res) {
+async function create(req, res, admin) {
   const b = readBody(req);
   const date = b.date, slot = Number(b.slot), room = b.room, purpose = b.purpose;
   const title = String(b.title || "").trim(), by = String(b.by || "").trim();
@@ -66,40 +67,39 @@ async function create(req, res) {
   if (title.length > 80 || !by || by.length > 60) {
     return fail(res, 400, "invalid", "Name is required (up to 60 characters); details can be up to 80.");
   }
-  const token = randomBytes(18).toString("base64url");
   const expireAt = new Date(Date.parse(date) + KEEP_DAYS * 86400000);
   const booking = { _id: idOf(date, slot, room), date, slot, room, purpose, sem, course, title, by, at: Date.now() };
   const col = await bookingsCollection();
   try {
-    await col.insertOne({ ...booking, token, expireAt });
+    await col.insertOne({ ...booking, admin, expireAt });
   } catch (e) {
     if (e && e.code === 11000) return fail(res, 409, "taken", "Someone just booked this room for that period.");
     throw e;
   }
-  return res.status(201).json({ booking, token });
+  return res.status(201).json({ booking });
 }
 
 async function remove(req, res) {
   const b = readBody(req);
-  const date = b.date, slot = Number(b.slot), room = b.room, token = String(b.token || "");
-  if (!validDate(date) || !ROOMS.has(room) || !Number.isInteger(slot) || !token) {
+  const date = b.date, slot = Number(b.slot), room = b.room;
+  if (!validDate(date) || !ROOMS.has(room) || !Number.isInteger(slot)) {
     return fail(res, 400, "invalid", "Missing booking details.");
   }
   const col = await bookingsCollection();
-  const _id = idOf(date, slot, room);
-  const { deletedCount } = await col.deleteOne({ _id, token });
-  if (deletedCount === 1) return res.status(200).json({ ok: true });
-  const stillThere = await col.countDocuments({ _id }, { limit: 1 });
-  if (!stillThere) return res.status(200).json({ ok: true }); // already gone
-  return fail(res, 403, "forbidden", "Only the device that made this booking can remove it.");
+  await col.deleteOne({ _id: idOf(date, slot, room) });
+  return res.status(200).json({ ok: true });
 }
 
 export default async function handler(req, res) {
   if (!URI) return fail(res, 503, "not_configured", "Bookings storage is not set up.");
   try {
     if (req.method === "GET") return await list(req, res);
-    if (req.method === "POST") return await create(req, res);
-    if (req.method === "DELETE") return await remove(req, res);
+    if (req.method === "POST" || req.method === "DELETE") {
+      if (!sameOrigin(req)) return fail(res, 403, "origin", "Request blocked.");
+      const admin = sessionEmail(req);
+      if (!admin) return fail(res, 401, "signin", "Only signed-in admins can book or remove rooms.");
+      return req.method === "POST" ? await create(req, res, admin) : await remove(req, res);
+    }
     res.setHeader("Allow", "GET, POST, DELETE");
     return fail(res, 405, "method", "Method not allowed.");
   } catch (e) {
