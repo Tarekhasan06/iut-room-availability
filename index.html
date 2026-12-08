@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>IUT Room Availability · Islamic University of Technology</title>
+<style>
+:root{
+  --green:#0d7a4f;
+  --green-dark:#095c3b;
+  --green-soft:rgba(13,122,79,.12);
+  --green-mid:rgba(13,122,79,.22);
+  --cream:#f7faf7;
+  --white:#ffffff;
+  --ink:#0f1a14;
+  --muted:#5a6b61;
+  --line:rgba(15,26,20,.10);
+  --line-strong:rgba(15,26,20,.16);
+  --free:#0d7a4f;
+  --free-bg:rgba(13,122,79,.11);
+  --busy:#c23a50;
+  --busy-bg:rgba(194,58,80,.10);
+  --mine:#b7791f;
+  --mine-bg:rgba(183,121,31,.13);
+  --book:#5b4db8;
+  --book-bg:rgba(91,77,184,.12);
+  --accent:#0d7a4f;
+  --accent-fg:#ffffff;
+  --card:rgba(255,255,255,.88);
+  --card-solid:#ffffff;
+  --shadow:0 8px 32px rgba(15,26,20,.10);
+  --shadow-sm:0 2px 12px rgba(15,26,20,.06);
+  --radius:14px;
+  --radius-sm:10px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --cream:#0c1210;
+    --white:#141c18;
+    --ink:#e8f0eb;
+    --muted:#9aaba0;
+    --line:rgba(232,240,235,.10);
+    --line-strong:rgba(232,240,235,.16);
+    --green:#3dba7e;
+    --green-dark:#2d9a66;
+    --green-soft:rgba(61,186,126,.14);
+    --green-mid:rgba(61,186,126,.24);
+    --free:#3dba7e;
+    --free-bg:rgba(61,186,126,.14);
+    --busy:#ef6a7c;
+    --busy-bg:rgba(239,106,124,.14);
+    --mine:#e0a84a;
+    --mine-bg:rgba(224,168,74,.16);
+    --book:#a89cff;
+    --book-bg:rgba(168,156,255,.14);
+    --accent:#3dba7e;
+    --accent-fg:#0a120e;
+    --card:rgba(20,28,24,.86);
+    --card-solid:#141c18;
+    --shadow:0 8px 32px rgba(0,0,0,.35);
+    --shadow-sm:0 2px 12px rgba(0,0,0,.25);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --cream:#0c1210;
+  --white:#141c18;
+  --ink:#e8f0eb;
+  --muted:#9aaba0;
+  --line:rgba(232,240,235,.10);
+  --line-strong:rgba(232,240,235,.16);
+  --green:#3dba7e;
+  --green-dark:#2d9a66;
+  --green-soft:rgba(61,186,126,.14);
+  --green-mid:rgba(61,186,126,.24);
+  --free:#3dba7e;
+  --free-bg:rgba(61,186,126,.14);
+  --busy:#ef6a7c;
+  --busy-bg:rgba(239,106,124,.14);
+  --mine:#e0a84a;
+  --mine-bg:rgba(224,168,74,.16);
+  --book:#a89cff;
+  --book-bg:rgba(168,156,255,.14);
+  --accent:#3dba7e;
+  --accent-fg:#0a120e;
+  --card:rgba(20,28,24,.86);
+  --card-solid:#141c18;
+  --shadow:0 8px 32px rgba(0,0,0,.35);
+  --shadow-sm:0 2px 12px rgba(0,0,0,.25);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  min-height:100vh;
+  color:var(--ink);
+  font:15px/1.5 "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background:var(--cream);
+  padding:0;
+  position:relative;
+  overflow-x:hidden;
+}
+
+/* Campus background */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  background:
+    linear-gradient(180deg, rgba(12,30,22,.55) 0%, rgba(12,30,22,.35) 40%, rgba(12,30,22,.65) 100%),
+    url("https://upload.wikimedia.org/wikipedia/commons/c/cd/Islamic_university_of_technology_cover.jpg") center/cover no-repeat;
+  background-attachment:fixed;
+  filter:saturate(1.05);
+}
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%, rgba(13,122,79,.18), transparent 60%);
+  pointer-events:none;
+}
+
+.wrap{
+  position:relative;
+  z-index:1;
+  max-width:1100px;
+  margin:0 auto;
+  padding:20px 16px 48px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Header */
+.hero{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  margin-bottom:20px;
+  padding:18px 20px;
+  background:var(--card);
+  backdrop-filter:blur(18px) saturate(1.2);
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.logo{
+  width:56px;
+  height:56px;
+  flex-shrink:0;
+  border-radius:12px;
+  background:var(--white);
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);
+}
+.logo img{
+  width:48px;
+  height:48px;
+  object-fit:contain;
+}
+.hero-text h1{
+  margin:0;
+  font-size:1.35rem;
+  font-weight:700;
+  letter-spacing:-0.02em;
+  color:var(--ink);
+  line-height:1.25;
+}
+.hero-text .sub{
+  margin:2px 0 0;
+  font-size:13px;
+  color:var(--muted);
+  font-weight:500;
+}
+.badge{
+  margin-left:auto;
+  display:none;
+  align-items:center;
+  gap:6px;
+  padding:6px 12px;
+  border-radius:999px;
+  background:var(--green-soft);
+  color:var(--green);
+  font-size:12px;
+  font-weight:600;
+  border:1px solid var(--green-mid);
+  white-space:nowrap;
+}
+@media (min-width:640px){
+  .badge{display:inline-flex}
+}
+
+/* Cards */
+.card{
+  background:var(--card);
+  backdrop-filter:blur(18px) saturate(1.15);
+  -webkit-backdrop-filter:blur(18px) saturate(1.15);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px 18px;
+  margin-bottom:14px;
+  box-shadow:var(--shadow-sm);
+  min-width:0;
+}
+.card-title{
+  font-size:13px;
+  font-weight:600;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  margin:0 0 12px;
+}
+
+/* Controls */
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=date]{
+  font:inherit;
+  color:var(--ink);
+  background:var(--card-solid);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:8px 12px;
+  cursor:pointer;
+  transition:border-color .15s, background .15s, box-shadow .15s, transform .1s;
+}
+button:hover,select:hover{
+  border-color:var(--green);
+  box-shadow:0 0 0 3px var(--green-soft);
+}
+button:active{transform:scale(.98)}
+button[aria-pressed="true"]{
+  background:var(--green);
+  border-color:var(--green);
+  color:var(--accent-fg);
+  box-shadow:0 2px 8px rgba(13,122,79,.25);
+}
+button[aria-pressed="true"]:hover{box-shadow:0 0 0 3px var(--green-mid), 0 2px 8px rgba(13,122,79,.25)}
+#prev,#next{
+  width:40px;
+  height:40px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  font-size:18px;
+  font-weight:600;
+  border-radius:50%;
+}
+#dateIn{
+  min-width:150px;
+  font-variant-numeric:tabular-nums;
+}
+label.chk{
+  color:var(--muted);
+  font-size:13px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+  cursor:pointer;
+  user-select:none;
+  padding:6px 10px;
+  border-radius:var(--radius-sm);
+  background:var(--green-soft);
+  border:1px solid transparent;
+}
+label.chk:hover{border-color:var(--green-mid)}
+label.chk input{accent-color:var(--green);width:16px;height:16px}
+
+/* Chips */
+.chips{
+  display:grid;
+  grid-template-columns:repeat(7, minmax(0,1fr));
+  gap:8px;
+}
+.chip{
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:12px 4px 10px;
+  text-align:center;
+  background:var(--card-solid);
+  transition:border-color .15s, transform .15s;
+}
+.chip:hover{border-color:var(--green-mid);transform:translateY(-1px)}
+.chip b{
+  display:block;
+  font-size:22px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  line-height:1.1;
+  color:var(--ink);
+}
+.chip b.ok{color:var(--free)}
+.chip span{
+  color:var(--muted);
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.02em;
+  margin-top:4px;
+  display:block;
+}
+#chipTitle{
+  font-size:13px;
+  color:var(--muted);
+  margin-bottom:12px;
+  font-weight:500;
+}
+
+/* Table */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
+table{
+  border-collapse:separate;
+  border-spacing:0;
+  width:100%;
+  min-width:680px;
+  font-size:13px;
+}
+th,td{
+  border-bottom:1px solid var(--line);
+  border-right:1px solid var(--line);
+  padding:8px 10px;
+  text-align:left;
+  vertical-align:top;
+}
+th{
+  color:var(--muted);
+  font-size:12px;
+  font-weight:700;
+  background:var(--green-soft);
+  position:sticky;
+  top:0;
+  z-index:2;
+}
+th:first-child{border-radius:10px 0 0 0}
+th:last-child{border-radius:0 10px 0 0;border-right:none}
+th small{display:block;font-weight:500;font-size:11px;opacity:.85;margin-top:2px}
+td.room{
+  font-weight:700;
+  white-space:nowrap;
+  width:100px;
+  background:var(--card-solid);
+  position:sticky;
+  left:0;
+  z-index:1;
+  color:var(--ink);
+  border-right:2px solid var(--line-strong);
+}
+td.c{
+  cursor:pointer;
+  height:54px;
+  font-size:12px;
+  min-width:96px;
+  transition:outline .12s, filter .12s;
+}
+td.c:hover{filter:brightness(1.04)}
+td.free{background:var(--free-bg);color:var(--free);font-weight:600}
+td.busy{background:var(--busy-bg);color:var(--busy)}
+td.mine{background:var(--mine-bg);color:var(--mine)}
+td.book{background:var(--book-bg);color:var(--book)}
+td.book small,td.c small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:2px}
+td.sel{
+  outline:2.5px solid var(--green);
+  outline-offset:-2.5px;
+  z-index:1;
+  position:relative;
+}
+tr:last-child td{border-bottom:none}
+td:last-child{border-right:none}
+
+/* Detail + Booking */
+.ok{color:var(--free);font-weight:600}
+.h2{
+  font-size:15px;
+  font-weight:700;
+  margin:0 0 6px;
+  color:var(--ink);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.h2::before{
+  content:"";
+  width:4px;
+  height:16px;
+  background:var(--green);
+  border-radius:2px;
+}
+.form{
+  display:grid;
+  gap:12px;
+  grid-template-columns:1fr;
+}
+.form label{
+  display:grid;
+  gap:5px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:600;
+  min-width:0;
+}
+.form input,.form select{
+  font:inherit;
+  color:var(--ink);
+  background:var(--card-solid);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:10px 12px;
+  width:100%;
+  min-width:0;
+  transition:border-color .15s, box-shadow .15s;
+}
+.form input:focus,.form select:focus{
+  outline:none;
+  border-color:var(--green);
+  box-shadow:0 0 0 3px var(--green-soft);
+}
+.form .full{grid-column:1/-1}
+#bSubmit{
+  background:var(--green);
+  border-color:var(--green);
+  color:var(--accent-fg);
+  font-weight:600;
+  padding:10px 18px;
+  box-shadow:0 2px 10px rgba(13,122,79,.25);
+}
+#bSubmit:hover:not(:disabled){
+  background:var(--green-dark);
+  border-color:var(--green-dark);
+  box-shadow:0 0 0 3px var(--green-mid), 0 2px 10px rgba(13,122,79,.3);
+}
+#bSubmit:disabled{opacity:.5;cursor:default;box-shadow:none}
+.bk{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 0;
+  border-bottom:1px solid var(--line);
+}
+.bk:last-child{border-bottom:none}
+.bk button{
+  font-size:12px;
+  padding:5px 10px;
+  border-radius:8px;
+  background:var(--busy-bg);
+  border-color:transparent;
+  color:var(--busy);
+  font-weight:600;
+}
+.bk button:hover{background:var(--busy);color:#fff}
+
+/* Legend */
+.legend{
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px 18px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:500;
+}
+.dot{
+  width:11px;
+  height:11px;
+  border-radius:4px;
+  display:inline-block;
+  margin-right:6px;
+  vertical-align:middle;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.note{
+  color:var(--muted);
+  font-size:12.5px;
+  line-height:1.55;
+}
+.note a{color:var(--green);font-weight:600}
+ul{margin:6px 0 0;padding-left:18px}
+
+@media (min-width:600px){
+  .form{grid-template-columns:1fr 1fr}
+  .hero{padding:20px 24px}
+  .card{padding:18px 20px}
+}
+@media (max-width:480px){
+  .chips{gap:6px}
+  .chip{padding:10px 2px 8px}
+  .chip b{font-size:18px}
+  .hero{gap:12px;padding:14px 16px}
+  .logo{width:48px;height:48px}
+  .logo img{width:40px;height:40px}
+  .hero-text h1{font-size:1.15rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="logo">
+      <img src="https://upload.wikimedia.org/wikipedia/en/d/d0/Islamic_University_of_Technology_%28coat_of_arms%29.png" alt="IUT Crest" width="48" height="48">
+    </div>
+    <div class="hero-text">
+      <h1>IUT Room Availability</h1>
+      <p class="sub">Islamic University of Technology · Winter 2026 · Session 2025-26</p>
+    </div>
+    <span class="badge">Mon–Fri · 17 rooms</span>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <button id="prev" aria-label="Previous day">‹</button>
+      <input type="date" id="dateIn" aria-label="Date">
+      <button id="next" aria-label="Next day">›</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="vDay" aria-pressed="true">Day view</button>
+      <button id="vRoom" aria-pressed="false">Room week</button>
+      <select id="roomSel" hidden></select>
+      <label class="chk" id="ipeWrap"><input type="checkbox" id="ipeOnly"> Only rooms IPE 7th uses</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="chipTitle"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="card scroll" id="grid" style="padding:12px"></div>
+
+  <div class="card">
+    <div id="detail"><span class="note">Tap a cell to see what is booked, or to fill in the booking form.</span></div>
+  </div>
+
+  <div class="card" id="bookCard">
+    <div class="h2">Book a room</div>
+    <div class="note" id="bookStatus" style="margin-bottom:12px"></div>
+    <form id="bookForm" class="form">
+      <label>Date<input type="date" id="bDate" required></label>
+      <label>Period<select id="bPeriod"></select></label>
+      <label>Room<select id="bRoom"></select></label>
+      <label>Purpose<select id="bPurpose"><option>Quiz</option><option>Extra class</option></select></label>
+      <label class="full">Title<input id="bTitle" maxlength="80" placeholder="e.g. CSE 4373 Quiz 1"></label>
+      <label class="full">Your name<input id="bBy" maxlength="60" placeholder="Name and section"></label>
+      <div class="full row">
+        <button type="submit" id="bSubmit">Book room</button>
+        <span class="note" id="bMsg" role="status"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card legend">
+    <span><i class="dot" style="background:var(--free)"></i>Free</span>
+    <span><i class="dot" style="background:var(--busy)"></i>Booked by another section</span>
+    <span><i class="dot" style="background:var(--mine)"></i>Booked by IPE 7th</span>
+    <span><i class="dot" style="background:var(--book)"></i>Booked for quiz or extra class</span>
+  </div>
+
+  <div class="card note" style="margin-bottom:0">
+    Source: IUT Winter 2026 timetables (B.Sc. ME 1st A to IPE 7th, plus Ph.D./M.Sc.), generated 10/22/2026. Split labs (A/B groups) count as booked for the whole period.
+    Several Project &amp; Thesis group rows (ME 7th A and B on Friday and Wednesday, IPE 7th on Friday 5–6, Ph.D./M.Sc. on Thursday 4–5) list room numbers too small to read, so those periods are not marked busy.
+    <br><br>
+    <strong style="color:var(--green)">Islamic University of Technology</strong> — Gazipur, Bangladesh · OIC · Green &amp; White
+  </div>
+
+</div>
+
+<script>
+const DAY_CODES=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAY_NAMES={Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday",Sun:"Sunday"};
+const SLOTS=[["8:00–9:15"],["9:15–10:30"],["10:30–11:45"],["11:45–13:00"],["14:30–15:45"],["15:45–17:00"],["13:00–14:30"]];
+const PERIOD_ORDER=[1,2,3,4,7,5,6];
+const LUNCH=7;
+const ROOMS=["101","102","409","411","604","606","ANX","CSE L4","DL","MS","AML","FTL","EEE Lab","ICT L1","ICT L2","CzL","AL"];
+const SEC={ME1A:"ME 1st A",ME1B:"ME 1st B",IPE1:"IPE 1st",ME3A:"ME 3rd A",ME3B:"ME 3rd B",IPE3:"IPE 3rd",ME5A:"ME 5th A",ME5B:"ME 5th B",IPE5:"IPE 5th",ME7A:"ME 7th A",ME7B:"ME 7th B",IPE7:"IPE 7th",PG:"Ph.D./M.Sc."};
+
+// Day|fromPeriod|toPeriod|room|course|section
+const RAW=`
+Mon|2|2|606|ME 4101|ME1A
+Mon|3|3|606|ME 4103|ME1A
+Mon|4|4|606|Chem 4115|ME1A
+Mon|5|5|DL|ME 4110|ME1A
+Tue|2|2|102|Phy 4113|ME1A
+Tue|3|3|102|ME 4103|ME1A
+Wed|2|2|604|ME 4101|ME1A
+Wed|3|3|604|Phy 4113|ME1A
+Wed|4|4|604|Chem 4115|ME1A
+Wed|5|5|606|Hum 4112|ME1A
+Wed|6|6|606|Hum 4117|ME1A
+Thu|1|1|409|Math 4111|ME1A
+Thu|2|2|409|Hum 4117|ME1A
+Thu|3|4|DL|ME 4110|ME1A
+Fri|1|1|606|Math 4111|ME1A
+Fri|3|4|MS|ME 4108|ME1A
+Fri|5|5|CSE L4|Hum 4114|ME1A
+Mon|1|2|DL|ME 4110|ME1B
+Mon|3|3|604|Chem 4115|ME1B
+Mon|5|5|MS|ME 4108|ME1B
+Tue|2|2|ANX|ME 4101|ME1B
+Tue|3|3|ANX|Phy 4113|ME1B
+Tue|5|5|606|Hum 4112|ME1B
+Wed|3|3|ANX|Chem 4115|ME1B
+Wed|4|4|ANX|Phy 4113|ME1B
+Wed|5|5|102|Hum 4117|ME1B
+Thu|1|1|604|Hum 4117|ME1B
+Thu|2|2|604|Math 4111|ME1B
+Thu|3|3|604|ME 4103|ME1B
+Thu|4|4|604|ME 4101|ME1B
+Thu|5|6|DL|ME 4110|ME1B
+Fri|2|2|606|Math 4111|ME1B
+Fri|3|3|606|ME 4103|ME1B
+Fri|5|5|CSE L4|Hum 4114|ME1B
+Mon|1|1|604|Chem 4115|IPE1
+Mon|2|2|604|IPE 4101|IPE1
+Mon|3|4|DL|ME 4110|IPE1
+Tue|1|1|604|Hum 4117|IPE1
+Tue|2|2|604|ME 4151|IPE1
+Tue|4|4|ANX|Phy 4113|IPE1
+Tue|5|5|AML|ME 4152|IPE1
+Wed|1|1|ANX|Chem 4115|IPE1
+Wed|2|2|ANX|Hum 4112|IPE1
+Wed|3|4|DL|ME 4110|IPE1
+Wed|5|5|101|Hum 4117|IPE1
+Thu|1|1|101|Phy 4113|IPE1
+Thu|2|2|101|IPE 4101|IPE1
+Thu|3|3|101|Math 4111|IPE1
+Thu|5|5|604|ME 4151|IPE1
+Fri|1|1|MS|IPE 4108|IPE1
+Fri|4|4|409|Math 4111|IPE1
+Fri|5|5|CSE L4|Hum 4114|IPE1
+Mon|1|1|101|Math 4311|ME3A
+Mon|2|2|101|Hum 4317|ME3A
+Mon|3|4|EEE Lab|EEE 4382|ME3A
+Mon|5|5|ICT L2|CSE 4374|ME3A
+Tue|1|2|CSE L4|CSE 4374|ME3A
+Tue|3|3|604|ME 4305/4195|ME3A
+Tue|4|4|604|ME 4325/4197|ME3A
+Tue|5|5|ANX|CSE 4373|ME3A
+Wed|2|2|102|Hum 4317|ME3A
+Wed|3|3|606|ME 4325/4197|ME3A
+Wed|6|6|ANX|EEE 4381|ME3A
+Thu|1|2|AML|ME 4326/4198|ME3A
+Thu|1|2|FTL|ME 4306/4196|ME3A
+Thu|5|5|411|ME 4305/4195|ME3A
+Thu|6|6|411|CSE 4373|ME3A
+Fri|1|1|ANX|EEE 4381|ME3A
+Fri|2|2|ANX|Math 4311|ME3A
+Mon|1|1|411|Hum 4317|ME3B
+Mon|3|3|101|ME 4325/4197|ME3B
+Mon|4|4|101|Math 4311|ME3B
+Mon|5|5|101|CSE 4373|ME3B
+Tue|4|4|606|ME 4305/4195|ME3B
+Tue|5|5|FTL|ME 4306/4196|ME3B
+Wed|1|1|101|Hum 4317|ME3B
+Wed|2|2|101|ME 4305/4195|ME3B
+Wed|4|4|606|ME 4325/4197|ME3B
+Wed|5|5|ANX|EEE 4381|ME3B
+Thu|3|4|EEE Lab|EEE 4382|ME3B
+Thu|3|4|AML|ME 4326/4198|ME3B
+Thu|5|6|ICT L2|CSE 4374|ME3B
+Fri|1|1|102|CSE 4373|ME3B
+Fri|2|2|102|EEE 4381|ME3B
+Fri|4|4|411|Math 4311|ME3B
+Fri|5|6|ICT L1|CSE 4374|ME3B
+Mon|1|1|409|Hum 4317|IPE3
+Mon|2|2|409|Math 4311|IPE3
+Mon|3|4|MS|IPE 4304|IPE3
+Mon|5|5|102|EEE 4381|IPE3
+Tue|1|1|102|IPE 4303|IPE3
+Tue|5|5|409|ME 4353|IPE3
+Wed|1|1|102|Hum 4317|IPE3
+Wed|3|4|FTL|ME 4354|IPE3
+Wed|5|5|EEE Lab|EEE 4382|IPE3
+Thu|2|2|606|CSE 4373|IPE3
+Thu|3|3|606|IPE 4303|IPE3
+Thu|4|4|606|EEE 4381|IPE3
+Thu|5|5|102|ME 4353|IPE3
+Fri|1|1|411|Math 4311|IPE3
+Fri|2|2|411|CSE 4373|IPE3
+Fri|3|4|ICT L2|CSE 4374|IPE3
+Fri|5|6|ICT L2|CSE 4374|IPE3
+Mon|1|2|FTL|ME 4514/4396|ME5A
+Mon|3|3|ICT L1|Math 4512|ME5A
+Mon|4|4|ICT L1|Math 4512|ME5A
+Mon|5|5|411|Math 4511|ME5A
+Tue|1|1|101|ME 4511|ME5A
+Tue|2|2|101|IPE 4531|ME5A
+Tue|4|4|102|IPE 4521/ME 4397|ME5A
+Tue|5|5|411|ME 4513/4395|ME5A
+Wed|1|2|AML|ME 4504/4394|ME5A
+Wed|1|2|MS|IPE 4522/ME 4398|ME5A
+Wed|3|3|101|IPE 4521/ME 4397|ME5A
+Wed|4|4|101|ME 4513/4395|ME5A
+Thu|1|1|411|ME 4511|ME5A
+Thu|2|2|411|ME 4503/4393|ME5A
+Thu|4|4|101|IPE 4531|ME5A
+Thu|5|5|409|Math 4511|ME5A
+Fri|4|4|102|ME 4503/4393|ME5A
+Mon|1|2|MS|IPE 4522/ME 4398|ME5B
+Mon|4|4|604|IPE 4531|ME5B
+Tue|1|2|FTL|ME 4514/4396|ME5B
+Tue|3|3|101|IPE 4521/ME 4397|ME5B
+Tue|4|4|101|ME 4513/4395|ME5B
+Tue|5|5|101|ME 4511|ME5B
+Tue|6|6|101|Math 4511|ME5B
+Wed|1|1|ICT L2|Math 4512|ME5B
+Wed|2|2|ICT L2|Math 4512|ME5B
+Wed|3|3|102|ME 4513/4395|ME5B
+Wed|4|4|102|IPE 4521/ME 4397|ME5B
+Thu|1|1|102|ME 4503/4393|ME5B
+Thu|2|2|102|IPE 4531|ME5B
+Thu|3|3|102|ME 4511|ME5B
+Thu|4|4|102|Math 4511|ME5B
+Fri|1|2|AML|ME 4504/4394|ME5B
+Fri|3|3|102|ME 4503/4393|ME5B
+Mon|2|2|102|Math 4511|IPE5
+Mon|3|4|AML|ME 4504/4394|IPE5
+Mon|5|5|604|ME 4555|IPE5
+Tue|1|1|409|Math 4511|IPE5
+Tue|2|2|409|IPE 4539|IPE5
+Tue|3|3|409|IPE 4513|IPE5
+Tue|4|4|409|IPE 4531|IPE5
+Tue|5|5|604|ME 4503/4393|IPE5
+Wed|1|1|409|ME 4503/4393|IPE5
+Wed|2|2|409|IPE 4531|IPE5
+Wed|3|3|409|IPE 4513|IPE5
+Wed|6|6|409|IPE 4539|IPE5
+Thu|1|2|ICT L1|Math 4512|IPE5
+Thu|1|2|ICT L2|IPE 4514|IPE5
+Thu|3|3|409|ME 4555|IPE5
+Fri|1|1|FTL|ME 4556|IPE5
+Mon|1|1|606|IPE 4707|ME7A
+Mon|3|3|411|ME 4709|ME7A
+Mon|4|4|411|ME 4713/4595|ME7A
+Mon|5|5|606|ME 4713/4595|ME7A
+Tue|1|2|AL|ME 4782/4594|ME7A
+Tue|3|3|606|ME 4703|ME7A
+Tue|3|3|411|ME 4711|ME7A
+Tue|4|4|411|ME 4781/4593|ME7A
+Tue|5|6|AL|ME 4782/4594|ME7A
+Wed|1|1|606|ME 4781/4593|ME7A
+Wed|2|2|606|ME 4709|ME7A
+Wed|3|3|411|ME 4711|ME7A
+Wed|5|5|411|IPE 4739|ME7A
+Thu|4|4|411|ME 4703|ME7A
+Thu|5|6|CzL|ME 4710|ME7A
+Fri|2|2|409|IPE 4707|ME7A
+Fri|3|3|409|IPE 4739|ME7A
+Fri|5|5|FTL|ME 4714/4596|ME7A
+Mon|1|1|606|IPE 4707|ME7B
+Mon|3|3|409|ME 4781/4593|ME7B
+Mon|4|4|409|ME 4709|ME7B
+Mon|5|6|AL|ME 4782/4594|ME7B
+Tue|1|1|411|IPE 4739|ME7B
+Tue|2|2|411|ME 4713/4595|ME7B
+Tue|3|3|606|ME 4703|ME7B
+Tue|3|3|411|ME 4711|ME7B
+Tue|5|6|CzL|ME 4710|ME7B
+Wed|2|2|411|ME 4713/4595|ME7B
+Wed|3|3|411|ME 4711|ME7B
+Wed|4|4|411|ME 4781/4593|ME7B
+Thu|1|2|AL|ME 4782/4594|ME7B
+Thu|4|4|411|ME 4703|ME7B
+Thu|5|6|FTL|ME 4714/4596|ME7B
+Fri|2|2|409|IPE 4707|ME7B
+Fri|3|3|411|ME 4709|ME7B
+Fri|4|4|ANX|IPE 4739|ME7B
+Mon|1|1|102|IPE 4705|IPE7
+Mon|3|3|102|IPE 4709|IPE7
+Mon|4|4|102|IPE 4785|IPE7
+Mon|5|5|409|IPE 4715|IPE7
+Tue|1|2|AML|IPE 4706|IPE7
+Tue|3|3|604|ME 4703|IPE7
+Tue|5|5|102|IPE 4709|IPE7
+Wed|4|4|409|IPE 4785|IPE7
+Wed|6|6|411|IPE 4705|IPE7
+Thu|3|3|411|ME 4703|IPE7
+Thu|4|4|411|IPE 4725|IPE7
+Thu|5|6|AML|IPE 4716|IPE7
+Fri|1|1|409|IPE 4715|IPE7
+Fri|2|4|CzL|IPE 4710|IPE7
+Fri|4|4|606|IPE 4725|IPE7
+Mon|2|2|411|IPE 6161|PG
+Tue|6|6|409|ME 6115|PG
+Thu|1|1|606|IPE 6105|PG
+Thu|6|6|101|ME 6109|PG
+Fri|1|1|101|IPE 6161|PG
+Fri|2|2|101|ME 6115|PG
+Fri|3|3|101|ME 6109|PG
+Fri|4|4|101|IPE 6105|PG
+Fri|5|5|606|IPE 6221|PG
+Fri|6|6|606|IPE 6221|PG
+`;
+
+const E=RAW.trim().split("\n").map(l=>{const[d,f,t,r,c,s]=l.split("|");return{d,f:+f,t:+t,r,c,s};});
+const IPE7_ROOMS=new Set(E.filter(e=>e.s==="IPE7").map(e=>e.r));
+const st={date:"",view:"day",room:"101",ipe:false,sel:null,confirmId:null};
+let db=null, dbState="pending", bookings=[], bookSub=null, subWeek=null, gotSnap=false, slowTimer=null, bookMsg="";
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d);};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d);};
+const codeOf=s=>DAY_CODES[parse(s).getDay()];
+const weekStartOf=s=>{const d=parse(s);const dow=d.getDay();d.setDate(d.getDate()+(dow===0?-6:1-dow));return ymd(d);};
+const weekDates=ws=>[0,1,2,3,4].map(i=>addDays(ws,i));
+const fullDate=s=>parse(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const roomLabel=r=>r==="ANX"?"ANX · Auditorium":/^\d/.test(r)?"Room "+r:r;
+const bookingId=(date,p,r)=>`${date}_${p}_${r.replace(/\s+/g,"-")}`;
+
+function ttAt(code,r,p){return E.filter(e=>e.d===code&&e.r===r&&e.f<=p&&p<=e.t);}
+function bkAt(date,r,p){return bookings.filter(b=>b.date===date&&b.room===r&&b.slot===p);}
+function cellState(date,r,p){
+  const tt=ttAt(codeOf(date),r,p), bk=bkAt(date,r,p);
+  const kind=tt.length?(tt.some(b=>b.s==="IPE7")?"mine":"busy"):(bk.length?"book":"free");
+  return {kind,tt,bk};
+}
+function cellInner({tt,bk}){
+  const lines=[];
+  if(tt.length) lines.push(`${esc([...new Set(tt.map(b=>b.c))].join(", "))}<small>${esc([...new Set(tt.map(b=>SEC[b.s]))].join(", "))}</small>`);
+  bk.forEach(b=>lines.push(`${esc(b.purpose)}: ${esc(b.title)}<small>${esc(b.by)}</small>`));
+  return lines.length?lines.join("<br>"):"Free";
+}
+function friendly(e){
+  const c=e&&e.code;
+  if(c==="quota_exceeded") return "The bookings store is full. Ask the page owner to remove old bookings.";
+  if(c==="resource_exhausted") return "Too many requests. Wait a moment and try again.";
+  if(c==="invalid_argument") return "That booking could not be saved. Check the fields and try again.";
+  if(c==="not_granted"||c==="revoked"||c==="unavailable"||c==="capability_disabled"||c==="capability_removed") return "Bookings are unavailable right now.";
+  return "Could not save the booking. Try again.";
+}
+
+function subscribeWeek(ws){
+  if(!db||subWeek===ws) return;
+  subWeek=ws;
+  if(bookSub){bookSub();bookSub=null;}
+  bookSub=db.collection("bookings").where("date","in",weekDates(ws)).onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){gotSnap=true;clearTimeout(slowTimer);}
+    bookings=snap.docs.filter(d=>d.exists).map(d=>({...d.data(),_id:d.id}));
+    bookMsg=snap.metadata.fromCache?"Loading bookings…":"";
+    render();
+  },err=>{bookMsg=friendly(err);renderStatus();});
+}
+
+async function bookRoom(){
+  const set=(t,ok)=>{const m=$("bMsg");m.textContent=t;m.className="note"+(ok?" ok":"");};
+  if(!db){set("Booking is not available in this view.");return;}
+  const date=$("bDate").value, p=+$("bPeriod").value, r=$("bRoom").value;
+  const purpose=$("bPurpose").value, title=$("bTitle").value.trim(), by=$("bBy").value.trim();
+  if(!date) return set("Pick a date.");
+  if(!title) return set("Add a title, for example CSE 4373 Quiz 1.");
+  if(!by) return set("Add your name so people know who booked it.");
+  const tt=ttAt(codeOf(date),r,p);
+  if(tt.length) return set(`${r} already has ${tt.map(b=>b.c).join(", ")} in that period (timetable).`);
+  const clash=bkAt(date,r,p)[0];
+  if(clash) return set(`Already booked: ${clash.purpose} "${clash.title}" by ${clash.by}.`);
+  set("Saving…");
+  try{
+    const ref=db.collection("bookings").doc(bookingId(date,p,r));
+    if((await ref.get()).exists) return set("Someone just booked this room for that period. Pick another.");
+    await ref.set({date,slot:p,room:r,purpose,title,by,at:Date.now()});
+    st.sel={date,r,p};
+    $("bTitle").value="";
+    set("Booked. It now shows on the grid.",true);
+    render();
+  }catch(e){set(friendly(e));}
+}
+
+async function removeBooking(id){
+  try{
+    await db.collection("bookings").doc(id).delete();
+    st.confirmId=null;
+  }catch(e){bookMsg=friendly(e);renderStatus();}
+}
+
+function renderControls(){
+  $("dateIn").value=st.date;
+  $("vDay").setAttribute("aria-pressed",st.view==="day");
+  $("vRoom").setAttribute("aria-pressed",st.view==="room");
+  $("roomSel").hidden=st.view!=="room";
+  $("roomSel").value=st.room;
+  $("ipeWrap").hidden=st.view!=="day";
+  $("ipeOnly").checked=st.ipe;
+}
+
+function renderChips(){
+  const wk=codeOf(st.date), weekend=wk==="Sat"||wk==="Sun";
+  $("chipTitle").textContent=`${fullDate(st.date)} · free rooms per period (of ${ROOMS.length})${weekend?" · weekend: no timetable, bookings only":""}`;
+  $("chips").innerHTML=PERIOD_ORDER.map(p=>{
+    const free=ROOMS.filter(r=>cellState(st.date,r,p).kind==="free").length;
+    return `<div class="chip"><b class="${free?"ok":""}">${free}</b><span>${p===LUNCH?"Lunch":"P"+p}</span></div>`;
+  }).join("");
+}
+
+function renderGrid(){
+  let rows, first;
+  if(st.view==="day"){
+    first="Room";
+    rows=(st.ipe?ROOMS.filter(r=>IPE7_ROOMS.has(r)):ROOMS).map(r=>({label:roomLabel(r),date:st.date,room:r}));
+  } else {
+    first="Day";
+    rows=weekDates(weekStartOf(st.date)).map((d,i)=>({label:`${DAY_CODES[i+1]} ${parse(d).getDate()}`,date:d,room:st.room}));
+  }
+  const head=`<tr><th>${first}</th>`+PERIOD_ORDER.map(p=>`<th>${p===LUNCH?"Lunch":"P"+p}<small>${SLOTS[p-1][0]}</small></th>`).join("")+"</tr>";
+  const body=rows.map(row=>`<tr><td class="room">${esc(row.label)}</td>`+PERIOD_ORDER.map(p=>{
+    const s=cellState(row.date,row.room,p);
+    const sel=st.sel&&st.sel.date===row.date&&st.sel.r===row.room&&st.sel.p===p;
+    return `<td class="c ${s.kind}${sel?" sel":""}" data-date="${row.date}" data-r="${esc(row.room)}" data-p="${p}">${cellInner(s)}</td>`;
+  }).join("")+"</tr>").join("");
+  $("grid").innerHTML=`<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderDetail(){
+  const box=$("detail");
+  if(!st.sel){box.innerHTML='<span class="note">Tap a cell to see what is booked, or to fill in the booking form.</span>';return;}
+  const {date,r,p}=st.sel;
+  const s=cellState(date,r,p);
+  let html=`<div style="font-weight:700;margin-bottom:6px;font-size:14px">${fullDate(date)} · ${esc(roomLabel(r))} · ${p===LUNCH?"Lunch":"Period "+p} (${SLOTS[p-1][0]})</div>`;
+  if(!s.tt.length&&!s.bk.length) html+='<div class="ok">Available</div>';
+  s.tt.forEach(b=>{html+=`<div>${esc(b.c)} · ${esc(SEC[b.s])} <span class="note">(timetable)</span></div>`;});
+  s.bk.forEach(b=>{
+    const label=st.confirmId===b._id?"Confirm remove":"Remove";
+    html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${esc(b.title)}</b> · ${esc(b.by)}</span><button data-remove="${esc(b._id)}">${label}</button></div>`;
+  });
+  box.innerHTML=html;
+}
+
+function renderStatus(){
+  const s=$("bookStatus"), btn=$("bSubmit");
+  if(dbState==="pending"){s.textContent="Connecting to bookings…";btn.disabled=true;return;}
+  if(dbState==="none"){s.textContent="Booking is not available in this view. You can still browse the timetable.";btn.disabled=true;return;}
+  btn.disabled=false;
+  s.textContent=bookMsg||"Anyone with Contributor access can book. Bookings appear on the grid straight away.";
+}
+
+function render(){renderControls();renderChips();renderGrid();renderDetail();renderStatus();}
+
+function setDate(s){
+  st.date=s; st.sel=null; $("bDate").value=s;
+  subscribeWeek(weekStartOf(s));
+  render();
+}
+$("prev").onclick=()=>setDate(addDays(st.date,-1));
+$("next").onclick=()=>setDate(addDays(st.date,1));
+$("dateIn").onchange=e=>{if(e.target.value) setDate(e.target.value);};
+$("vDay").onclick=()=>{st.view="day";st.sel=null;render();};
+$("vRoom").onclick=()=>{st.view="room";st.sel=null;render();};
+$("roomSel").onchange=e=>{st.room=e.target.value;st.sel=null;render();};
+$("ipeOnly").onchange=e=>{st.ipe=e.target.checked;st.sel=null;render();};
+$("grid").addEventListener("click",ev=>{
+  const td=ev.target.closest("td.c"); if(!td) return;
+  st.sel={date:td.dataset.date,r:td.dataset.r,p:+td.dataset.p};
+  $("bDate").value=st.sel.date; $("bPeriod").value=st.sel.p; $("bRoom").value=st.sel.r;
+  render();
+});
+$("detail").addEventListener("click",ev=>{
+  const b=ev.target.closest("button[data-remove]"); if(!b) return;
+  const id=b.dataset.remove;
+  if(st.confirmId===id) removeBooking(id); else {st.confirmId=id; render();}
+});
+$("bookForm").addEventListener("submit",ev=>{ev.preventDefault();bookRoom();});
+
+$("roomSel").innerHTML=ROOMS.map(r=>`<option value="${esc(r)}">${esc(roomLabel(r))}</option>`).join("");
+$("bRoom").innerHTML=ROOMS.map(r=>`<option value="${esc(r)}">${esc(roomLabel(r))}</option>`).join("");
+$("bPeriod").innerHTML=PERIOD_ORDER.map(p=>`<option value="${p}">${p===LUNCH?"Lunch 13:00–14:30":"P"+p+" · "+SLOTS[p-1][0]}</option>`).join("");
+st.date=ymd(new Date());
+$("bDate").value=st.date;
+render();
+(async()=>{
+  slowTimer=setTimeout(()=>{if(!gotSnap){bookMsg="Can't reach bookings yet. The timetable still works.";renderStatus();}},10000);
+  let ns=null;
+  try{ns=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){ns=null;}
+  db=ns; dbState=ns?"ready":"none";
+  if(!ns) clearTimeout(slowTimer);
+  renderStatus();
+  if(db) subscribeWeek(weekStartOf(st.date));
+})();
+</script>
+</body>
+</html>
