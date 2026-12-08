@@ -93,6 +93,7 @@
 }
 
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{
   margin:0;
@@ -546,7 +547,10 @@ ul{margin:6px 0 0;padding-left:18px}
       <label>Period<select id="bPeriod"></select></label>
       <label>Room<select id="bRoom"></select></label>
       <label>Purpose<select id="bPurpose"><option>Quiz</option><option>Extra class</option></select></label>
-      <label class="full">Title<input id="bTitle" maxlength="80" placeholder="e.g. CSE 4373 Quiz 1"></label>
+      <label>Semester<select id="bSem"></select></label>
+      <label>Course code<select id="bCourse"></select></label>
+      <label class="full" id="bCourseOtherWrap" hidden>Other course code<input id="bCourseOther" maxlength="30" placeholder="e.g. CSE 4373"></label>
+      <label class="full">Details (optional)<input id="bTitle" maxlength="80" placeholder="e.g. Quiz 1, Chapter 3 review"></label>
       <label class="full">Your name<input id="bBy" maxlength="60" placeholder="Name and section"></label>
       <div class="full row">
         <button type="submit" id="bSubmit">Book room</button>
@@ -801,7 +805,8 @@ Fri|6|6|606|IPE 6221|PG
 const E=RAW.trim().split("\n").map(l=>{const[d,f,t,r,c,s]=l.split("|");return{d,f:+f,t:+t,r,c,s};});
 const IPE7_ROOMS=new Set(E.filter(e=>e.s==="IPE7").map(e=>e.r));
 const st={date:"",view:"day",room:"101",ipe:false,sel:null,confirmId:null};
-const API="/api/bookings", POLL_MS=15000, TOKENS_KEY="iutBookingTokens";
+const API="/api/bookings", POLL_MS=15000, TOKENS_KEY="iutBookingTokens", PREFS_KEY="iutBookingPrefs", OTHER="__other";
+let ownWarned=null;
 let dbState="pending", bookings=[], subWeek=null, pollTimer=null, loadSeq=0, bookMsg="";
 const myTokens=(()=>{try{return JSON.parse(localStorage.getItem(TOKENS_KEY)||"{}");}catch(e){return {};}})();
 const saveTokens=()=>{try{localStorage.setItem(TOKENS_KEY,JSON.stringify(myTokens));}catch(e){}};
@@ -829,7 +834,7 @@ function cellState(date,r,p){
 function cellInner({tt,bk}){
   const lines=[];
   if(tt.length) lines.push(`${esc([...new Set(tt.map(b=>b.c))].join(", "))}<small>${esc([...new Set(tt.map(b=>SEC[b.s]))].join(", "))}</small>`);
-  bk.forEach(b=>lines.push(`${esc(b.purpose)}: ${esc(b.title)}<small>${esc(b.by)}</small>`));
+  bk.forEach(b=>lines.push(`${esc(b.purpose)}${b.course?" · "+esc(b.course):""}<small>${esc([SEC[b.sem],b.title,b.by].filter(Boolean).join(" · "))}</small>`));
   return lines.length?lines.join("<br>"):"Free";
 }
 async function api(method,body,query=""){
@@ -876,17 +881,28 @@ async function bookRoom(){
   if(dbState!=="ready"){set("Booking is not available right now.");return;}
   const date=$("bDate").value, p=+$("bPeriod").value, r=$("bRoom").value;
   const purpose=$("bPurpose").value, title=$("bTitle").value.trim(), by=$("bBy").value.trim();
+  const sem=$("bSem").value, course=selectedCourse();
   if(!date) return set("Pick a date.");
-  if(!title) return set("Add a title, for example CSE 4373 Quiz 1.");
+  if(!sem) return set("Pick the semester.");
+  if(!course) return set("Pick a course code, or type one under Other.");
   if(!by) return set("Add your name so people know who booked it.");
   const tt=ttAt(codeOf(date),r,p);
   if(tt.length) return set(`${r} already has ${tt.map(b=>b.c).join(", ")} in that period (timetable).`);
   const clash=bkAt(date,r,p)[0];
-  if(clash) return set(`Already booked: ${clash.purpose} "${clash.title}" by ${clash.by}.`);
+  if(clash) return set(`Already booked: ${clash.purpose} ${clash.course||clash.title||""} by ${clash.by}.`);
+  // Warn once if the semester itself has a class at that time
+  const own=E.filter(e=>e.d===codeOf(date)&&e.s===sem&&e.f<=p&&p<=e.t);
+  const warnKey=`${date}|${p}|${sem}`;
+  if(own.length&&ownWarned!==warnKey){
+    ownWarned=warnKey;
+    return set(`${SEC[sem]} has ${[...new Set(own.map(e=>e.c))].join(", ")} in that period. Press Book room again to book anyway.`);
+  }
   set("Saving…");
   $("bSubmit").disabled=true;
   try{
-    const {booking,token}=await api("POST",{date,slot:p,room:r,purpose,title,by});
+    const {booking,token}=await api("POST",{date,slot:p,room:r,purpose,sem,course,title,by});
+    ownWarned=null;
+    try{localStorage.setItem(PREFS_KEY,JSON.stringify({sem,by}));}catch(e){}
     myTokens[booking._id]=token; saveTokens();
     bookings=bookings.filter(b=>b._id!==booking._id).concat(booking);
     st.sel={date,r,p};
@@ -961,7 +977,9 @@ function renderDetail(){
   s.bk.forEach(b=>{
     const label=st.confirmId===b._id?"Confirm remove":"Remove";
     const btn=myTokens[b._id]?`<button data-remove="${esc(b._id)}">${label}</button>`:"";
-    html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${esc(b.title)}</b> · ${esc(b.by)}</span>${btn}</div>`;
+    const what=[b.course,b.title].filter(Boolean).map(esc).join(" — ");
+    const who=[SEC[b.sem],b.by].filter(Boolean).map(esc).join(" · ");
+    html+=`<div class="bk"><span>${esc(b.purpose)}: <b>${what}</b> · ${who}</span>${btn}</div>`;
   });
   box.innerHTML=html;
 }
@@ -1004,6 +1022,25 @@ $("bookForm").addEventListener("submit",ev=>{ev.preventDefault();bookRoom();});
 $("roomSel").innerHTML=ROOMS.map(r=>`<option value="${esc(r)}">${esc(roomLabel(r))}</option>`).join("");
 $("bRoom").innerHTML=ROOMS.map(r=>`<option value="${esc(r)}">${esc(roomLabel(r))}</option>`).join("");
 $("bPeriod").innerHTML=PERIOD_ORDER.map(p=>`<option value="${p}">${p===LUNCH?"Lunch 13:00–14:30":"P"+p+" · "+SLOTS[p-1][0]}</option>`).join("");
+// Semester and course pickers: courses come from that semester's timetable, plus "Other"
+const coursesOf=sem=>[...new Set(E.filter(e=>e.s===sem).map(e=>e.c))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+function fillCourses(){
+  const sem=$("bSem").value;
+  const opts=sem?coursesOf(sem).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(""):"";
+  $("bCourse").innerHTML=(sem?'<option value="">Choose a course</option>':'<option value="">Pick a semester first</option>')+opts+`<option value="${OTHER}">Other…</option>`;
+  $("bCourseOtherWrap").hidden=true;
+}
+function selectedCourse(){
+  const v=$("bCourse").value;
+  return v===OTHER?$("bCourseOther").value.trim().replace(/\s+/g," "):v;
+}
+$("bSem").innerHTML='<option value="">Choose semester</option>'+Object.entries(SEC).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
+$("bSem").onchange=()=>{ownWarned=null;fillCourses();};
+$("bCourse").onchange=()=>{const o=$("bCourse").value===OTHER;$("bCourseOtherWrap").hidden=!o;if(o)$("bCourseOther").focus();};
+["bDate","bPeriod","bRoom"].forEach(id=>$(id).addEventListener("change",()=>{ownWarned=null;}));
+try{const pr=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");if(pr.sem&&SEC[pr.sem])$("bSem").value=pr.sem;if(pr.by)$("bBy").value=pr.by;}catch(e){}
+fillCourses();
+
 st.date=ymd(new Date());
 $("bDate").value=st.date;
 render();

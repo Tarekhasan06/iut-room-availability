@@ -8,6 +8,8 @@ import { MongoClient } from "mongodb";
 
 const ROOMS = new Set(["101","102","409","411","604","606","ANX","CSE L4","DL","MS","AML","FTL","EEE Lab","ICT L1","ICT L2","CzL","AL"]);
 const PURPOSES = new Set(["Quiz", "Extra class"]);
+const SEMESTERS = new Set(["ME1A","ME1B","IPE1","ME3A","ME3B","IPE3","ME5A","ME5B","IPE5","ME7A","ME7B","IPE7","PG"]);
+const COURSE_RE = /^[A-Za-z][A-Za-z0-9 .\/&-]{1,29}$/; // e.g. "CSE 4373", "ME 4305/4195"
 const KEEP_DAYS = 180; // a booking is deleted automatically ~6 months after its date
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const URI = process.env.MONGODB_URI;
@@ -55,15 +57,18 @@ async function create(req, res) {
   const b = readBody(req);
   const date = b.date, slot = Number(b.slot), room = b.room, purpose = b.purpose;
   const title = String(b.title || "").trim(), by = String(b.by || "").trim();
+  const sem = b.sem, course = String(b.course || "").trim().replace(/\s+/g, " ");
   if (!validDate(date) || !Number.isInteger(slot) || slot < 1 || slot > 7 || !ROOMS.has(room) || !PURPOSES.has(purpose)) {
     return fail(res, 400, "invalid", "Check the date, period, room and purpose.");
   }
-  if (!title || title.length > 80 || !by || by.length > 60) {
-    return fail(res, 400, "invalid", "Title (up to 80 characters) and name (up to 60) are required.");
+  if (!SEMESTERS.has(sem)) return fail(res, 400, "invalid", "Pick the semester.");
+  if (!COURSE_RE.test(course)) return fail(res, 400, "invalid", "Enter a course code like CSE 4373.");
+  if (title.length > 80 || !by || by.length > 60) {
+    return fail(res, 400, "invalid", "Name is required (up to 60 characters); details can be up to 80.");
   }
   const token = randomBytes(18).toString("base64url");
   const expireAt = new Date(Date.parse(date) + KEEP_DAYS * 86400000);
-  const booking = { _id: idOf(date, slot, room), date, slot, room, purpose, title, by, at: Date.now() };
+  const booking = { _id: idOf(date, slot, room), date, slot, room, purpose, sem, course, title, by, at: Date.now() };
   const col = await bookingsCollection();
   try {
     await col.insertOne({ ...booking, token, expireAt });
